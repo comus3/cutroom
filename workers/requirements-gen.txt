@@ -1,0 +1,22 @@
+# Python environment "gen": remake, flf2v, inpaint
+#
+# torch and torchvision come from the CUDA 12.8 wheel index; with uv:
+#   uv venv .venv-gen && uv pip install --python .venv-gen/bin/python \
+#       --index-url https://download.pytorch.org/whl/cu128 torch torchvision
+#   uv pip install --python .venv-gen/bin/python -r workers/requirements-gen.txt
+# Lower bounds are the versions the workers were developed and smoke-tested with.
+torch>=2.11
+torchvision>=0.26
+numpy>=2.5
+opencv-python-headless>=5.1
+pillow>=13.0
+diffusers>=0.43
+transformers>=5.24
+accelerate>=1.16
+gguf>=0.19
+sentencepiece>=0.2.3
+safetensors>=0.8
+spandrel>=0.4.2
+imageio>=2.38
+imageio-ffmpeg>=0.8
+ftfy>=6.3

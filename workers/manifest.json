@@ -1,0 +1,1273 @@
+[
+  {
+    "name": "matte",
+    "group": "Models",
+    "summary": "Person matte of a video with DeepLabV3 (fast, rough).",
+    "script": "matte.py",
+    "env": "vision",
+    "gpu": true,
+    "mem_cap": "6G",
+    "params": [
+      {
+        "name": "input",
+        "kind": "file-in",
+        "positional": true,
+        "required": true,
+        "default": null,
+        "choices": [],
+        "help": "input video"
+      },
+      {
+        "name": "output",
+        "kind": "file-out",
+        "positional": true,
+        "required": true,
+        "default": null,
+        "choices": [],
+        "help": "output matte video (gray, white = person)"
+      },
+      {
+        "name": "model",
+        "kind": "file-in",
+        "positional": false,
+        "required": false,
+        "default": null,
+        "choices": [],
+        "help": "DeepLabV3-ResNet101 weights (.pth state dict); default: $CUTROOM_DEEPLAB_WEIGHTS, then the torch cache (deeplabv3_resnet101_coco-586e9e4e.pth)"
+      },
+      {
+        "name": "batch",
+        "kind": "int",
+        "positional": false,
+        "required": false,
+        "default": 4,
+        "choices": [],
+        "help": "frames per model call"
+      },
+      {
+        "name": "max-side",
+        "kind": "int",
+        "positional": false,
+        "required": false,
+        "default": 1280,
+        "choices": [],
+        "help": "longest side the model sees; larger frames are shrunk for inference and the matte is scaled back"
+      },
+      {
+        "name": "blur",
+        "kind": "float",
+        "positional": false,
+        "required": false,
+        "default": 1.2,
+        "choices": [],
+        "help": "Gaussian blur sigma on the matte, 0 = none"
+      },
+      {
+        "name": "crf",
+        "kind": "int",
+        "positional": false,
+        "required": false,
+        "default": 14,
+        "choices": [],
+        "help": "x264 quality of the output (lower = better)"
+      },
+      {
+        "name": "device",
+        "kind": "choice",
+        "positional": false,
+        "required": false,
+        "default": "cuda",
+        "choices": [
+          "cpu",
+          "cuda"
+        ],
+        "help": "where to run the model"
+      },
+      {
+        "name": "vram-fraction",
+        "kind": "float",
+        "positional": false,
+        "required": false,
+        "default": 0.25,
+        "choices": [],
+        "help": "hard ceiling on this process's share of GPU memory (0 to 0.8)"
+      },
+      {
+        "name": "force",
+        "kind": "flag",
+        "positional": false,
+        "required": false,
+        "default": false,
+        "choices": [],
+        "help": "overwrite an existing output"
+      },
+      {
+        "name": "check",
+        "kind": "flag",
+        "positional": false,
+        "required": false,
+        "default": false,
+        "choices": [],
+        "help": "only verify that the model files exist and report what would be loaded; no input needed"
+      }
+    ]
+  },
+  {
+    "name": "matte-fine",
+    "group": "Models",
+    "summary": "Fine foreground matte of a video with BiRefNet (ONNX, GPU).",
+    "script": "matte_fine.py",
+    "env": "vision",
+    "gpu": true,
+    "mem_cap": "6G",
+    "params": [
+      {
+        "name": "input",
+        "kind": "file-in",
+        "positional": true,
+        "required": true,
+        "default": null,
+        "choices": [],
+        "help": "input video"
+      },
+      {
+        "name": "output",
+        "kind": "file-out",
+        "positional": true,
+        "required": true,
+        "default": null,
+        "choices": [],
+        "help": "output matte video (gray, white = foreground)"
+      },
+      {
+        "name": "model",
+        "kind": "file-in",
+        "positional": false,
+        "required": false,
+        "default": null,
+        "choices": [],
+        "help": "BiRefNet ONNX file; default: $CUTROOM_BIREFNET_ONNX"
+      },
+      {
+        "name": "size",
+        "kind": "int",
+        "positional": false,
+        "required": false,
+        "default": 1024,
+        "choices": [],
+        "help": "square input size the network expects"
+      },
+      {
+        "name": "crf",
+        "kind": "int",
+        "positional": false,
+        "required": false,
+        "default": 12,
+        "choices": [],
+        "help": "x264 quality of the output (lower = better)"
+      },
+      {
+        "name": "device",
+        "kind": "choice",
+        "positional": false,
+        "required": false,
+        "default": "cuda",
+        "choices": [
+          "cpu",
+          "cuda"
+        ],
+        "help": "where to run the model"
+      },
+      {
+        "name": "vram-fraction",
+        "kind": "float",
+        "positional": false,
+        "required": false,
+        "default": 0.45,
+        "choices": [],
+        "help": "hard ceiling on this process's share of GPU memory (0 to 0.8)"
+      },
+      {
+        "name": "force",
+        "kind": "flag",
+        "positional": false,
+        "required": false,
+        "default": false,
+        "choices": [],
+        "help": "overwrite an existing output"
+      },
+      {
+        "name": "check",
+        "kind": "flag",
+        "positional": false,
+        "required": false,
+        "default": false,
+        "choices": [],
+        "help": "only verify that the model files exist and report what would be loaded; no input needed"
+      }
+    ]
+  },
+  {
+    "name": "matte-diff",
+    "group": "Video",
+    "summary": "Add what differs from an empty plate to a person matte.",
+    "script": "matte_diff.py",
+    "env": "vision",
+    "gpu": false,
+    "mem_cap": "4G",
+    "params": [
+      {
+        "name": "input",
+        "kind": "file-in",
+        "positional": true,
+        "required": true,
+        "default": null,
+        "choices": [],
+        "help": "input video (the footage the matte belongs to)"
+      },
+      {
+        "name": "output",
+        "kind": "file-out",
+        "positional": true,
+        "required": true,
+        "default": null,
+        "choices": [],
+        "help": "output matte video (gray)"
+      },
+      {
+        "name": "matte",
+        "kind": "file-in",
+        "positional": false,
+        "required": true,
+        "default": null,
+        "choices": [],
+        "help": "existing matte video for IN (for example from `matte`)"
+      },
+      {
+        "name": "plate",
+        "kind": "file-in",
+        "positional": false,
+        "required": true,
+        "default": null,
+        "choices": [],
+        "help": "empty background plate: an image, or a video (see --plate-time)"
+      },
+      {
+        "name": "plate-time",
+        "kind": "float",
+        "positional": false,
+        "required": false,
+        "default": 0.0,
+        "choices": [],
+        "help": "time in seconds in the plate video (ignored for an image)"
+      },
+      {
+        "name": "plate-frames",
+        "kind": "int",
+        "positional": false,
+        "required": false,
+        "default": 5,
+        "choices": [],
+        "help": "frames averaged from a plate video"
+      },
+      {
+        "name": "align",
+        "kind": "flag",
+        "positional": false,
+        "required": false,
+        "default": false,
+        "choices": [],
+        "help": "align the plate to the footage first (ORB features on the background + homography)"
+      },
+      {
+        "name": "threshold",
+        "kind": "int",
+        "positional": false,
+        "required": false,
+        "default": 34,
+        "choices": [],
+        "help": "colour difference (0-255) that counts as changed"
+      },
+      {
+        "name": "crf",
+        "kind": "int",
+        "positional": false,
+        "required": false,
+        "default": 14,
+        "choices": [],
+        "help": "x264 quality of the output (lower = better)"
+      },
+      {
+        "name": "force",
+        "kind": "flag",
+        "positional": false,
+        "required": false,
+        "default": false,
+        "choices": [],
+        "help": "overwrite an existing output"
+      }
+    ]
+  },
+  {
+    "name": "pose",
+    "group": "Models",
+    "summary": "COCO-17 body keypoints per frame (Keypoint R-CNN) to .npz.",
+    "script": "pose.py",
+    "env": "vision",
+    "gpu": true,
+    "mem_cap": "6G",
+    "params": [
+      {
+        "name": "input",
+        "kind": "file-in",
+        "positional": true,
+        "required": true,
+        "default": null,
+        "choices": [],
+        "help": "input video"
+      },
+      {
+        "name": "output",
+        "kind": "file-out",
+        "positional": true,
+        "required": true,
+        "default": null,
+        "choices": [],
+        "help": "output .npz file"
+      },
+      {
+        "name": "model",
+        "kind": "file-in",
+        "positional": false,
+        "required": false,
+        "default": null,
+        "choices": [],
+        "help": "Keypoint R-CNN weights (.pth state dict); default: $CUTROOM_KEYPOINT_WEIGHTS, then the torch cache (keypointrcnn_resnet50_fpn_coco-fc266e95.pth)"
+      },
+      {
+        "name": "step",
+        "kind": "int",
+        "positional": false,
+        "required": false,
+        "default": 3,
+        "choices": [],
+        "help": "analyse every Nth frame"
+      },
+      {
+        "name": "min-score",
+        "kind": "float",
+        "positional": false,
+        "required": false,
+        "default": 0.5,
+        "choices": [],
+        "help": "detections below this score count as no person"
+      },
+      {
+        "name": "min-size",
+        "kind": "int",
+        "positional": false,
+        "required": false,
+        "default": 640,
+        "choices": [],
+        "help": "model input short side"
+      },
+      {
+        "name": "max-size",
+        "kind": "int",
+        "positional": false,
+        "required": false,
+        "default": 960,
+        "choices": [],
+        "help": "model input long side"
+      },
+      {
+        "name": "device",
+        "kind": "choice",
+        "positional": false,
+        "required": false,
+        "default": "cuda",
+        "choices": [
+          "cpu",
+          "cuda"
+        ],
+        "help": "where to run the model"
+      },
+      {
+        "name": "vram-fraction",
+        "kind": "float",
+        "positional": false,
+        "required": false,
+        "default": 0.25,
+        "choices": [],
+        "help": "hard ceiling on this process's share of GPU memory (0 to 0.8)"
+      },
+      {
+        "name": "force",
+        "kind": "flag",
+        "positional": false,
+        "required": false,
+        "default": false,
+        "choices": [],
+        "help": "overwrite an existing output"
+      },
+      {
+        "name": "check",
+        "kind": "flag",
+        "positional": false,
+        "required": false,
+        "default": false,
+        "choices": [],
+        "help": "only verify that the model files exist and report what would be loaded; no input needed"
+      }
+    ]
+  },
+  {
+    "name": "hands",
+    "group": "Models",
+    "summary": "Hand and finger landmarks per frame (MediaPipe) to .npz.",
+    "script": "hands.py",
+    "env": "vision",
+    "gpu": false,
+    "mem_cap": "4G",
+    "params": [
+      {
+        "name": "input",
+        "kind": "file-in",
+        "positional": true,
+        "required": true,
+        "default": null,
+        "choices": [],
+        "help": "input video"
+      },
+      {
+        "name": "output",
+        "kind": "file-out",
+        "positional": true,
+        "required": true,
+        "default": null,
+        "choices": [],
+        "help": "output .npz file"
+      },
+      {
+        "name": "model",
+        "kind": "file-in",
+        "positional": false,
+        "required": false,
+        "default": null,
+        "choices": [],
+        "help": "hand_landmarker.task file; default: $CUTROOM_HAND_LANDMARKER"
+      },
+      {
+        "name": "confidence",
+        "kind": "float",
+        "positional": false,
+        "required": false,
+        "default": 0.35,
+        "choices": [],
+        "help": "minimum detection, presence and tracking confidence"
+      },
+      {
+        "name": "max-height",
+        "kind": "int",
+        "positional": false,
+        "required": false,
+        "default": 1920,
+        "choices": [],
+        "help": "frames taller than this are shrunk before detection"
+      },
+      {
+        "name": "force",
+        "kind": "flag",
+        "positional": false,
+        "required": false,
+        "default": false,
+        "choices": [],
+        "help": "overwrite an existing output"
+      },
+      {
+        "name": "check",
+        "kind": "flag",
+        "positional": false,
+        "required": false,
+        "default": false,
+        "choices": [],
+        "help": "only verify that the model files exist and report what would be loaded; no input needed"
+      }
+    ]
+  },
+  {
+    "name": "look",
+    "group": "Video",
+    "summary": "Apply a machine-vision look (edges, mesh, flow, ...) to a whole video.",
+    "script": "look.py",
+    "env": "vision",
+    "gpu": false,
+    "mem_cap": "4G",
+    "params": [
+      {
+        "name": "input",
+        "kind": "file-in",
+        "positional": true,
+        "required": true,
+        "default": null,
+        "choices": [],
+        "help": "input video"
+      },
+      {
+        "name": "output",
+        "kind": "file-out",
+        "positional": true,
+        "required": true,
+        "default": null,
+        "choices": [],
+        "help": "output video"
+      },
+      {
+        "name": "look",
+        "kind": "choice",
+        "positional": false,
+        "required": true,
+        "default": null,
+        "choices": [
+          "ascii",
+          "edges",
+          "flow",
+          "lowpoly",
+          "points",
+          "posterize",
+          "thermal"
+        ],
+        "help": "edges: contour trace; lowpoly: triangle mesh; flow: motion arrows; posterize: flat tones; points: tracked features; thermal: false colour; ascii: glyphs"
+      },
+      {
+        "name": "no-label",
+        "kind": "flag",
+        "positional": false,
+        "required": false,
+        "default": false,
+        "choices": [],
+        "help": "do not draw the small caption that names what was computed"
+      },
+      {
+        "name": "crf",
+        "kind": "int",
+        "positional": false,
+        "required": false,
+        "default": 18,
+        "choices": [],
+        "help": "x264 quality of the output (lower = better)"
+      },
+      {
+        "name": "force",
+        "kind": "flag",
+        "positional": false,
+        "required": false,
+        "default": false,
+        "choices": [],
+        "help": "overwrite an existing output"
+      }
+    ]
+  },
+  {
+    "name": "remake",
+    "group": "Models",
+    "summary": "Re-make frames with an upscaling model, mixed by a strength curve.",
+    "script": "remake.py",
+    "env": "gen",
+    "gpu": true,
+    "mem_cap": "8G",
+    "params": [
+      {
+        "name": "input",
+        "kind": "file-in",
+        "positional": true,
+        "required": true,
+        "default": null,
+        "choices": [],
+        "help": "input video"
+      },
+      {
+        "name": "output",
+        "kind": "file-out",
+        "positional": true,
+        "required": true,
+        "default": null,
+        "choices": [],
+        "help": "output video (same size and frame rate, audio kept)"
+      },
+      {
+        "name": "model",
+        "kind": "file-in",
+        "positional": false,
+        "required": false,
+        "default": null,
+        "choices": [],
+        "help": "upscaler weights file loadable by spandrel (for example RealESRGAN x4plus); default: $CUTROOM_REMAKE_MODEL"
+      },
+      {
+        "name": "strength",
+        "kind": "text",
+        "positional": false,
+        "required": false,
+        "default": "1",
+        "choices": [],
+        "help": "mix of the re-made frame, 0 = original, 1 = fully re-made: a number, or \"t:v,t:v,...\" with t in seconds (linear in between, held before the first and after the last point), for example \"0:0,10:0,20:1\""
+      },
+      {
+        "name": "detail",
+        "kind": "float",
+        "positional": false,
+        "required": false,
+        "default": 1.3,
+        "choices": [],
+        "help": "how much smaller the model's starting picture gets as the strength rises (shrink factor 2 + detail * strength): more means more invented detail"
+      },
+      {
+        "name": "sharpen",
+        "kind": "float",
+        "positional": false,
+        "required": false,
+        "default": 1.2,
+        "choices": [],
+        "help": "past a strength of 0.5 the result is pushed over-sharp on purpose by this amount, 0 = off"
+      },
+      {
+        "name": "keep-top",
+        "kind": "int",
+        "positional": false,
+        "required": false,
+        "default": 0,
+        "choices": [],
+        "help": "number of rows at the top of the frame that are never changed (for example a timecode strip)"
+      },
+      {
+        "name": "crf",
+        "kind": "int",
+        "positional": false,
+        "required": false,
+        "default": 18,
+        "choices": [],
+        "help": "x264 quality of the output (lower = better)"
+      },
+      {
+        "name": "device",
+        "kind": "choice",
+        "positional": false,
+        "required": false,
+        "default": "cuda",
+        "choices": [
+          "cpu",
+          "cuda"
+        ],
+        "help": "where to run the model"
+      },
+      {
+        "name": "vram-fraction",
+        "kind": "float",
+        "positional": false,
+        "required": false,
+        "default": 0.4,
+        "choices": [],
+        "help": "hard ceiling on this process's share of GPU memory (0 to 0.8)"
+      },
+      {
+        "name": "force",
+        "kind": "flag",
+        "positional": false,
+        "required": false,
+        "default": false,
+        "choices": [],
+        "help": "overwrite an existing output"
+      },
+      {
+        "name": "check",
+        "kind": "flag",
+        "positional": false,
+        "required": false,
+        "default": false,
+        "choices": [],
+        "help": "only verify that the model files exist and report what would be loaded; no input needed"
+      }
+    ]
+  },
+  {
+    "name": "flf2v",
+    "group": "Models",
+    "summary": "First/last-frame video generation with Wan2.1 FLF2V (GGUF).",
+    "script": "flf2v.py",
+    "env": "gen",
+    "gpu": true,
+    "mem_cap": "22G",
+    "params": [
+      {
+        "name": "first",
+        "kind": "file-in",
+        "positional": true,
+        "required": true,
+        "default": null,
+        "choices": [],
+        "help": "first frame image"
+      },
+      {
+        "name": "last",
+        "kind": "file-in",
+        "positional": true,
+        "required": true,
+        "default": null,
+        "choices": [],
+        "help": "last frame image"
+      },
+      {
+        "name": "output",
+        "kind": "file-out",
+        "positional": true,
+        "required": true,
+        "default": null,
+        "choices": [],
+        "help": "output video (.mp4)"
+      },
+      {
+        "name": "prompt",
+        "kind": "text",
+        "positional": false,
+        "required": false,
+        "default": "",
+        "choices": [],
+        "help": "what happens between the two frames"
+      },
+      {
+        "name": "negative",
+        "kind": "text",
+        "positional": false,
+        "required": false,
+        "default": "",
+        "choices": [],
+        "help": "what to avoid"
+      },
+      {
+        "name": "models",
+        "kind": "dir",
+        "positional": false,
+        "required": false,
+        "default": null,
+        "choices": [],
+        "help": "diffusers-format Wan2.1 FLF2V directory (tokenizer, text_encoder, image_encoder, vae, transformer config); default: $CUTROOM_WAN_DIR"
+      },
+      {
+        "name": "gguf",
+        "kind": "file-in",
+        "positional": false,
+        "required": false,
+        "default": null,
+        "choices": [],
+        "help": "quantized transformer .gguf file; default: $CUTROOM_WAN_GGUF"
+      },
+      {
+        "name": "frames",
+        "kind": "int",
+        "positional": false,
+        "required": false,
+        "default": 33,
+        "choices": [],
+        "help": "number of frames, must be 4k+1"
+      },
+      {
+        "name": "width",
+        "kind": "int",
+        "positional": false,
+        "required": false,
+        "default": 832,
+        "choices": [],
+        "help": "width in pixels, multiple of 16"
+      },
+      {
+        "name": "height",
+        "kind": "int",
+        "positional": false,
+        "required": false,
+        "default": 480,
+        "choices": [],
+        "help": "height in pixels, multiple of 16"
+      },
+      {
+        "name": "steps",
+        "kind": "int",
+        "positional": false,
+        "required": false,
+        "default": 20,
+        "choices": [],
+        "help": "denoising steps"
+      },
+      {
+        "name": "cfg",
+        "kind": "float",
+        "positional": false,
+        "required": false,
+        "default": 5.0,
+        "choices": [],
+        "help": "guidance scale"
+      },
+      {
+        "name": "seed",
+        "kind": "int",
+        "positional": false,
+        "required": false,
+        "default": 1,
+        "choices": [],
+        "help": "random seed"
+      },
+      {
+        "name": "fps",
+        "kind": "int",
+        "positional": false,
+        "required": false,
+        "default": 16,
+        "choices": [],
+        "help": "frame rate of the output video"
+      },
+      {
+        "name": "emb-cache",
+        "kind": "dir",
+        "positional": false,
+        "required": false,
+        "default": null,
+        "choices": [],
+        "help": "directory where prompt embeddings are cached (skips the text encoder next time)"
+      },
+      {
+        "name": "vram-fraction",
+        "kind": "float",
+        "positional": false,
+        "required": false,
+        "default": 0.8,
+        "choices": [],
+        "help": "hard ceiling on this process's share of GPU memory (0 to 0.8)"
+      },
+      {
+        "name": "force",
+        "kind": "flag",
+        "positional": false,
+        "required": false,
+        "default": false,
+        "choices": [],
+        "help": "overwrite an existing output"
+      },
+      {
+        "name": "check",
+        "kind": "flag",
+        "positional": false,
+        "required": false,
+        "default": false,
+        "choices": [],
+        "help": "only verify that the model files exist and report what would be loaded; no input needed"
+      }
+    ]
+  },
+  {
+    "name": "inpaint",
+    "group": "Models",
+    "summary": "Re-generate a rectangle or mask of a video with Stable Diffusion inpainting.",
+    "script": "inpaint.py",
+    "env": "gen",
+    "gpu": true,
+    "mem_cap": "8G",
+    "params": [
+      {
+        "name": "input",
+        "kind": "file-in",
+        "positional": true,
+        "required": true,
+        "default": null,
+        "choices": [],
+        "help": "input video"
+      },
+      {
+        "name": "output",
+        "kind": "file-out",
+        "positional": true,
+        "required": true,
+        "default": null,
+        "choices": [],
+        "help": "output video (audio kept)"
+      },
+      {
+        "name": "model",
+        "kind": "file-in",
+        "positional": false,
+        "required": false,
+        "default": null,
+        "choices": [],
+        "help": "Stable Diffusion 1.x inpainting checkpoint (.safetensors single file); default: $CUTROOM_INPAINT_MODEL"
+      },
+      {
+        "name": "prompt",
+        "kind": "text",
+        "positional": false,
+        "required": false,
+        "default": "",
+        "choices": [],
+        "help": "what the region should become"
+      },
+      {
+        "name": "negative",
+        "kind": "text",
+        "positional": false,
+        "required": false,
+        "default": "",
+        "choices": [],
+        "help": "what to avoid"
+      },
+      {
+        "name": "region",
+        "kind": "text",
+        "positional": false,
+        "required": false,
+        "default": null,
+        "choices": [],
+        "help": "rectangle to re-generate as X,Y,W,H in pixels (use this or --mask)"
+      },
+      {
+        "name": "mask",
+        "kind": "file-in",
+        "positional": false,
+        "required": false,
+        "default": null,
+        "choices": [],
+        "help": "mask image, or mask video with one frame per video frame (white = re-generate)"
+      },
+      {
+        "name": "strength",
+        "kind": "float",
+        "positional": false,
+        "required": false,
+        "default": 0.74,
+        "choices": [],
+        "help": "how far the model may move away from the original (0-1)"
+      },
+      {
+        "name": "steps",
+        "kind": "int",
+        "positional": false,
+        "required": false,
+        "default": 22,
+        "choices": [],
+        "help": "denoising steps"
+      },
+      {
+        "name": "cfg",
+        "kind": "float",
+        "positional": false,
+        "required": false,
+        "default": 8.5,
+        "choices": [],
+        "help": "guidance scale"
+      },
+      {
+        "name": "seed",
+        "kind": "int",
+        "positional": false,
+        "required": false,
+        "default": 7,
+        "choices": [],
+        "help": "random seed (the same for every frame, which keeps frames alike)"
+      },
+      {
+        "name": "size",
+        "kind": "int",
+        "positional": false,
+        "required": false,
+        "default": 512,
+        "choices": [],
+        "help": "square size the crop is generated at, multiple of 8"
+      },
+      {
+        "name": "margin",
+        "kind": "float",
+        "positional": false,
+        "required": false,
+        "default": 0.25,
+        "choices": [],
+        "help": "context added around the region, as a fraction of its size"
+      },
+      {
+        "name": "dilate",
+        "kind": "int",
+        "positional": false,
+        "required": false,
+        "default": 27,
+        "choices": [],
+        "help": "grow the mask by this many pixels (odd kernel size)"
+      },
+      {
+        "name": "feather",
+        "kind": "float",
+        "positional": false,
+        "required": false,
+        "default": 6.0,
+        "choices": [],
+        "help": "blur sigma of the paste-back edge in pixels"
+      },
+      {
+        "name": "temporal",
+        "kind": "float",
+        "positional": false,
+        "required": false,
+        "default": 0.45,
+        "choices": [],
+        "help": "weight of the previous frame's result in the new one (0 = none)"
+      },
+      {
+        "name": "start",
+        "kind": "float",
+        "positional": false,
+        "required": false,
+        "default": 0.0,
+        "choices": [],
+        "help": "first second to change (earlier frames are copied)"
+      },
+      {
+        "name": "end",
+        "kind": "float",
+        "positional": false,
+        "required": false,
+        "default": 0.0,
+        "choices": [],
+        "help": "last second to change, 0 = to the end"
+      },
+      {
+        "name": "crf",
+        "kind": "int",
+        "positional": false,
+        "required": false,
+        "default": 16,
+        "choices": [],
+        "help": "x264 quality of the output (lower = better)"
+      },
+      {
+        "name": "device",
+        "kind": "choice",
+        "positional": false,
+        "required": false,
+        "default": "cuda",
+        "choices": [
+          "cpu",
+          "cuda"
+        ],
+        "help": "where to run the model"
+      },
+      {
+        "name": "vram-fraction",
+        "kind": "float",
+        "positional": false,
+        "required": false,
+        "default": 0.45,
+        "choices": [],
+        "help": "hard ceiling on this process's share of GPU memory (0 to 0.8)"
+      },
+      {
+        "name": "force",
+        "kind": "flag",
+        "positional": false,
+        "required": false,
+        "default": false,
+        "choices": [],
+        "help": "overwrite an existing output"
+      },
+      {
+        "name": "check",
+        "kind": "flag",
+        "positional": false,
+        "required": false,
+        "default": false,
+        "choices": [],
+        "help": "only verify that the model files exist and report what would be loaded; no input needed"
+      }
+    ]
+  },
+  {
+    "name": "stock",
+    "group": "Sources",
+    "summary": "Polite Wikimedia Commons / URL fetch with licence and credits bookkeeping.",
+    "script": "stock.py",
+    "env": "none",
+    "gpu": false,
+    "mem_cap": "1G",
+    "params": [
+      {
+        "name": "action",
+        "kind": "choice",
+        "positional": true,
+        "required": true,
+        "default": null,
+        "choices": [
+          "search",
+          "get",
+          "getdirect",
+          "set",
+          "wikigrep"
+        ],
+        "help": "search QUERY | get KEY TITLE | getdirect KEY URL | set KEY FIELD=VALUE... | wikigrep PAGE REGEX"
+      },
+      {
+        "name": "args",
+        "kind": "text",
+        "positional": true,
+        "required": false,
+        "default": null,
+        "choices": [],
+        "help": "the arguments of the action"
+      },
+      {
+        "name": "dir",
+        "kind": "dir",
+        "positional": false,
+        "required": false,
+        "default": "stock",
+        "choices": [],
+        "help": "download directory; credits.json is kept next to the files"
+      },
+      {
+        "name": "kind",
+        "kind": "choice",
+        "positional": false,
+        "required": false,
+        "default": "bitmap",
+        "choices": [
+          "bitmap",
+          "video",
+          "drawing",
+          "any"
+        ],
+        "help": "search: kind of file"
+      },
+      {
+        "name": "limit",
+        "kind": "int",
+        "positional": false,
+        "required": false,
+        "default": 20,
+        "choices": [],
+        "help": "search: number of candidates"
+      },
+      {
+        "name": "max-mb",
+        "kind": "float",
+        "positional": false,
+        "required": false,
+        "default": 120.0,
+        "choices": [],
+        "help": "get: refuse videos larger than this"
+      },
+      {
+        "name": "page",
+        "kind": "text",
+        "positional": false,
+        "required": false,
+        "default": null,
+        "choices": [],
+        "help": "getdirect: page the file comes from"
+      },
+      {
+        "name": "licence",
+        "kind": "text",
+        "positional": false,
+        "required": false,
+        "default": null,
+        "choices": [],
+        "help": "getdirect: licence name"
+      },
+      {
+        "name": "artist",
+        "kind": "text",
+        "positional": false,
+        "required": false,
+        "default": null,
+        "choices": [],
+        "help": "getdirect: author or credit line"
+      },
+      {
+        "name": "title",
+        "kind": "text",
+        "positional": false,
+        "required": false,
+        "default": null,
+        "choices": [],
+        "help": "getdirect: title of the work"
+      },
+      {
+        "name": "context",
+        "kind": "int",
+        "positional": false,
+        "required": false,
+        "default": 110,
+        "choices": [],
+        "help": "wikigrep: characters of context around a match"
+      },
+      {
+        "name": "delay",
+        "kind": "float",
+        "positional": false,
+        "required": false,
+        "default": 4.0,
+        "choices": [],
+        "help": "seconds waited before every request (downloads wait three times as long)"
+      },
+      {
+        "name": "force",
+        "kind": "flag",
+        "positional": false,
+        "required": false,
+        "default": false,
+        "choices": [],
+        "help": "replace an existing file and credits entry"
+      }
+    ]
+  },
+  {
+    "name": "dropbox",
+    "group": "Sources",
+    "summary": "LAN drop box so a phone browser can send rushes to a folder.",
+    "script": "dropbox.py",
+    "env": "none",
+    "gpu": false,
+    "mem_cap": "1G",
+    "params": [
+      {
+        "name": "dir",
+        "kind": "dir",
+        "positional": false,
+        "required": true,
+        "default": null,
+        "choices": [],
+        "help": "folder that receives the uploads (created if missing)"
+      },
+      {
+        "name": "port",
+        "kind": "int",
+        "positional": false,
+        "required": false,
+        "default": 8765,
+        "choices": [],
+        "help": "TCP port, 0 = pick a free one"
+      },
+      {
+        "name": "host",
+        "kind": "text",
+        "positional": false,
+        "required": false,
+        "default": "0.0.0.0",
+        "choices": [],
+        "help": "address to bind: 0.0.0.0 = the whole local network, 127.0.0.1 = this machine only"
+      },
+      {
+        "name": "max-gb",
+        "kind": "float",
+        "positional": false,
+        "required": false,
+        "default": 8.0,
+        "choices": [],
+        "help": "refuse single uploads larger than this"
+      }
+    ]
+  }
+]

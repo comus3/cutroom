@@ -1,0 +1,15 @@
+# Python environment "vision": matte, matte-fine, matte-diff, pose, hands, look
+# (the stock and dropbox workers need only the standard library).
+#
+# torch and torchvision come from the CUDA 12.8 wheel index; with uv:
+#   uv venv .venv-vision && uv pip install --python .venv-vision/bin/python \
+#       --index-url https://download.pytorch.org/whl/cu128 torch torchvision
+#   uv pip install --python .venv-vision/bin/python -r workers/requirements-vision.txt
+# Lower bounds are the versions the workers were developed and smoke-tested with.
+torch>=2.11
+torchvision>=0.26
+numpy>=2.5
+opencv-python-headless>=5.1
+onnxruntime-gpu>=1.32
+mediapipe>=1.2.3
+pillow>=13.0

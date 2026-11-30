@@ -1,0 +1,17 @@
+pkgbase = cutroom
+	pkgdesc = Video-making toolbox for the terminal: beat-synced editing, footage tools and codec effects on top of ffmpeg
+	pkgver = 0.1.0
+	pkgrel = 1
+	url = https://github.com/comus3/cutroom
+	arch = x86_64
+	license = GPL-3.0-or-later
+	makedepends = git
+	depends = jansson
+	depends = ncurses
+	depends = ffmpeg
+	optdepends = python: the model workers (matting, pose, looks, generation)
+	optdepends = systemd: memory ceilings for heavy tools
+	source = git+https://github.com/comus3/cutroom.git#tag=v0.1.0
+	sha256sums = SKIP
+
+pkgname = cutroom

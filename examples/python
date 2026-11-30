@@ -1,0 +1,3 @@
+# ~/.config/cutroom/python: which Python runs the workers of each environment
+vision = ~/venvs/cutroom-vision/bin/python
+gen = ~/venvs/cutroom-gen/bin/python

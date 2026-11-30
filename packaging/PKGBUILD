@@ -1,0 +1,25 @@
+# Maintainer: comus3 <120224883+comus3@users.noreply.github.com>
+pkgname=cutroom
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="Video-making toolbox for the terminal: beat-synced editing, footage tools and codec effects on top of ffmpeg"
+arch=('x86_64')
+url="https://github.com/comus3/cutroom"
+license=('GPL-3.0-or-later')
+depends=('jansson' 'ncurses' 'ffmpeg')
+makedepends=('git')
+optdepends=('python: the model workers (matting, pose, looks, generation)' 'systemd: memory ceilings for heavy tools')
+source=("git+https://github.com/comus3/cutroom.git#tag=v$pkgver")
+sha256sums=('SKIP')
+
+build() {
+  make -C "$pkgname" BUILD="$srcdir/build"
+}
+
+check() {
+  make -C "$pkgname" BUILD="$srcdir/build" check
+}
+
+package() {
+  make -C "$pkgname" BUILD="$srcdir/build" PREFIX=/usr DESTDIR="$pkgdir" install
+}
