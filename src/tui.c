@@ -397,8 +397,8 @@ static void draw(const struct ui *ui)
         (void)attroff(COLOR_PAIR(C_BAD) | COLOR_PAIR(C_OK) | A_BOLD);
     }
     const char *keys = ui->editing ? "Enter keep   Esc cancel   Tab complete a path   Ctrl-U clear"
-                     : ui->focus == F_TOOLS ? "Up/Down tool   Enter or Right its form   Tab next pane   r run   q quit"
-                     : ui->focus == F_FORM ? "Up/Down field   Enter edit   Space toggle/cycle   r run   Esc tools   Tab next pane   q quit"
+                     : ui->focus == F_TOOLS ? "Up/Down tool   Enter or Right its form   Tab next pane   r run   R run + overwrite   q quit"
+                     : ui->focus == F_FORM ? "Up/Down field   Enter edit   Space toggle/cycle   r run   R run + overwrite   Esc tools   Tab next pane   q quit"
                      : "Up/Down job   Enter log   x stop   Tab next pane   q quit";
     (void)attron(A_DIM);
     text_at(LINES - 1, 1, COLS - 2, keys);
@@ -431,7 +431,7 @@ static void say(struct ui *ui, bool bad, const char *text)
     ui->message_bad = bad;
 }
 
-static void run_selected(struct ui *ui)
+static void run_selected(struct ui *ui, bool overwrite)
 {
     struct cr_argv argv;
     char err[CR_ERR] = "";
@@ -442,6 +442,9 @@ static void run_selected(struct ui *ui)
         ui->focus = F_FORM;
         say(ui, true, err);
         return;
+    }
+    if (overwrite) {
+        cr_argv_add(&argv, "--overwrite");
     }
     const struct cr_job *job = cr_jobs_add(&ui->jobs, e->tool->name, &argv);
     if (job == NULL) {
@@ -622,7 +625,9 @@ static bool key(struct ui *ui, int ch)
     } else if (ch == KEY_BTAB) {
         ui->focus = ui->focus == F_TOOLS ? F_JOBS : ui->focus == F_FORM ? F_TOOLS : F_FORM;
     } else if (ch == 'r' || ch == KEY_F(5)) {
-        run_selected(ui);
+        run_selected(ui, false);
+    } else if (ch == 'R') {
+        run_selected(ui, true);
     } else if (ui->focus == F_TOOLS) {
         if (ch == KEY_UP && ui->tool > 0) {
             ui->tool--;
@@ -694,6 +699,21 @@ static bool build_entries(struct ui *ui)
         ui->entries[ui->entry_count].worker = true;
         ui->entries[ui->entry_count].gpu = ui->workers.v[i].gpu;
         ui->entry_count++;
+    }
+    /* the tools of one group stay together, the groups in the order they first appear */
+    for (size_t i = 1; i < ui->entry_count; i++) {
+        struct entry cur = ui->entries[i];
+        size_t after = i;
+        for (size_t j = i; j-- > 0;) {
+            if (strcmp(ui->entries[j].tool->group, cur.tool->group) == 0) {
+                after = j + 1;
+                break;
+            }
+        }
+        if (after < i) {
+            memmove(&ui->entries[after + 1], &ui->entries[after], (i - after) * sizeof cur);
+            ui->entries[after] = cur;
+        }
     }
     for (size_t i = 0; i < ui->entry_count; i++) {
         cr_form_init(&ui->forms[i], ui->entries[i].tool, ui->entries[i].worker);

@@ -398,6 +398,30 @@ static void test_mosh(void)
     CHECK(!cr_exists(p("no.mp4")));
     CHECK(put(p("ev2.json"), "[{\"t\":1.0,\"dur\":0.5},{\"t\":1.2,\"dur\":0.5}]"));
     CHECK(tool(&cr_tool_mosh, "%s %s --events %s", p("cut.mp4"), p("no.mp4"), p("ev2.json")) == 1);
+    /* two videos: the first whole, then the second moshed onto its last picture */
+    struct cr_probe two;
+    CHECK(tool(&cr_tool_mosh, "%s %s --then %s", p("a.mp4"), p("two.mp4"), p("b.mp4")) == 0);
+    CHECK(cr_probe(p("two.mp4"), &two, err) && two.width == 160 && two.has_audio);
+    CHECK(fabs(two.duration - 6.0) < 0.25);
+    CHECK(!cr_exists(p("two.mp4.join.mkv")));
+    struct pair p3 = {0};
+    if (load_pair(p("a.mp4"), p("two.mp4"), &p3) && p3.na >= 80 && p3.nb >= 170) {
+        /* the first video is itself before the cut; after it the picture is neither video's own */
+        double before = 0.0;
+        size_t fb3 = 160U * 120U;
+        for (size_t x = 0; x < fb3; x++) {
+            double d = fabs((double)p3.a[40 * fb3 + x] - (double)p3.b[40 * fb3 + x]);
+            before = d > before ? d : before;
+        }
+        CHECK(before < 60.0);
+    } else {
+        CHECK(false);
+    }
+    free(p3.a);
+    free(p3.b);
+    CHECK(tool(&cr_tool_mosh, "%s %s --then %s --at 1", p("a.mp4"), p("no.mp4"), p("b.mp4")) == 1);
+    CHECK(tool(&cr_tool_mosh, "%s %s --then %s", p("a.mp4"), p("no.mp4"), p("nothere.mp4")) != 0);
+    CHECK(!cr_exists(p("no.mp4")));
 }
 
 static void test_rot(void)

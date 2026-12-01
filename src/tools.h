@@ -56,6 +56,10 @@ struct cr_tool {
 
 /* Fills args from a command line (argv after the tool's name). false with a reason. */
 bool cr_args_parse(const struct cr_tool *tool, int argc, char **argv, struct cr_args *args, char err[CR_ERR]);
+/* Protects files that are already there: an output named on the command line that exists is refused
+ * unless overwrite is set, and an output that is one of the tool's own inputs is always refused.
+ * (Outputs left at their default are the project's working files and are rewritten freely.) */
+bool cr_args_guard(const struct cr_args *args, bool overwrite, char err[CR_ERR]);
 /* Checks one value against its parameter's kind (numbers are numbers, choices are listed). */
 bool cr_param_check(const struct cr_param *p, const char *value, char err[CR_ERR]);
 

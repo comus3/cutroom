@@ -122,6 +122,11 @@ static int run_worker(int argc, char **argv)
         cr_workers_free(&workers);
         return 2;
     }
+    if (!check_only && !cr_args_guard(&args, getenv("CUTROOM_OVERWRITE") != NULL, err)) {
+        (void)fprintf(stderr, "error: %s\n", err);
+        cr_workers_free(&workers);
+        return 2;
+    }
     enter_cap(&w->tool, argv);
     char python[CR_PATH];
     char script[CR_PATH];
@@ -157,6 +162,20 @@ static int usage(FILE *to)
 
 int main(int argc, char **argv)
 {
+    /* --overwrite belongs to every tool: taken out here, remembered in the environment (a heavy tool
+     * starts itself again under its memory ceiling, and a worker's arguments go to Python as they are) */
+    {
+        int kept = 0;
+        for (int i = 0; i < argc; i++) {
+            if (i >= 2 && strcmp(argv[i], "--overwrite") == 0) {
+                (void)setenv("CUTROOM_OVERWRITE", "1", 1);
+            } else {
+                argv[kept++] = argv[i];
+            }
+        }
+        argv[kept] = NULL;
+        argc = kept;
+    }
     if (argc < 2) {
         return cr_tui_run();
     }
@@ -185,6 +204,10 @@ int main(int argc, char **argv)
     char err[CR_ERR] = "";
     if (!cr_args_parse(tool, argc - 2, argv + 2, &args, err)) {
         (void)fprintf(stderr, "cutroom %s: %s\n", tool->name, err);
+        return 2;
+    }
+    if (!cr_args_guard(&args, getenv("CUTROOM_OVERWRITE") != NULL, err)) {
+        (void)fprintf(stderr, "error: %s\n", err);
         return 2;
     }
     enter_cap(tool, argv);

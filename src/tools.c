@@ -3,6 +3,7 @@
 #include <errno.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 
 static int param_index(const struct cr_tool *tool, const char *name)
 {
@@ -122,6 +123,37 @@ bool cr_args_parse(const struct cr_tool *tool, int argc, char **argv, struct cr_
         }
         if (args->value[k] != NULL && p->kind != CR_K_FLAG && !cr_param_check(p, args->value[k], err)) {
             return false;
+        }
+    }
+    return true;
+}
+
+bool cr_args_guard(const struct cr_args *args, bool overwrite, char err[CR_ERR])
+{
+    const struct cr_tool *tool = args->tool;
+    for (size_t k = 0; k < tool->param_count; k++) {
+        char out[CR_PATH];
+        struct stat so;
+        if (tool->params[k].kind != CR_K_FILE_OUT || !args->given[k] || args->value[k] == NULL) {
+            continue;
+        }
+        cr_expand(args->value[k], out);
+        if (stat(out, &so) != 0 || !S_ISREG(so.st_mode)) {
+            continue;
+        }
+        for (size_t j = 0; j < tool->param_count; j++) {
+            char in[CR_PATH];
+            struct stat si;
+            if (tool->params[j].kind != CR_K_FILE_IN || args->value[j] == NULL) {
+                continue;
+            }
+            cr_expand(args->value[j], in);
+            if (stat(in, &si) == 0 && si.st_dev == so.st_dev && si.st_ino == so.st_ino) {
+                return CR_FAIL(err, "%.300s is also this tool's input: give the result another name", out);
+            }
+        }
+        if (!overwrite) {
+            return CR_FAIL(err, "%.300s already exists: give the result another name, or add --overwrite", out);
         }
     }
     return true;

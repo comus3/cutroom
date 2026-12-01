@@ -49,6 +49,35 @@ static bool parse(int argc, const char *const *argv, struct cr_args *args, char 
     return ok;
 }
 
+static void test_guard(void)
+{
+    struct cr_args a;
+    char err[CR_ERR] = "";
+    char here[] = "/tmp/cutroom-guard.XXXXXX";
+    int fd = mkstemp(here);
+    CHECK(fd >= 0);
+    if (fd >= 0) {
+        (void)close(fd);
+    }
+    /* a result that is not there yet: fine */
+    const char *fresh[] = {"/dev/null", "/tmp/cutroom-guard-not-there.mp4"};
+    CHECK(parse(2, fresh, &a, err) && cr_args_guard(&a, false, err));
+    /* a result that exists: refused, unless overwriting was asked for */
+    const char *taken[] = {"/dev/null", here};
+    CHECK(parse(2, taken, &a, err));
+    CHECK(!cr_args_guard(&a, false, err) && strstr(err, "already exists") != NULL);
+    CHECK(cr_args_guard(&a, true, err));
+    /* a result that is the tool's own input: refused whatever was asked */
+    const char *same[] = {here, here};
+    CHECK(parse(2, same, &a, err));
+    CHECK(!cr_args_guard(&a, false, err) && strstr(err, "input") != NULL);
+    CHECK(!cr_args_guard(&a, true, err));
+    /* no result named: nothing to protect */
+    const char *none[] = {here};
+    CHECK(parse(1, none, &a, err) && cr_args_guard(&a, false, err));
+    (void)unlink(here);
+}
+
 static void test_args(void)
 {
     struct cr_args a;
@@ -290,6 +319,7 @@ static void test_workers_manifest(void)
 int main(void)
 {
     test_args();
+    test_guard();
     test_every_tool_is_well_formed();
     test_form();
     test_job_lines_and_queue();

@@ -61,7 +61,8 @@ static bool make_streams(const char *in, double t_on, int w, int h, double fps, 
     }
     cr_argv_init(&a);
     fx_ffmpeg_argv(&a);
-    cr_argv_adds(&a, "-y", "-i", ts, "-c:v", "mpeg4", "-q:v", "2", "-g", "100000", "-bf", "0", "-force_key_frames",
+    cr_argv_adds(&a, "-y", "-i", ts, "-c:v", "mpeg4", "-threads", "1", "-q:v", "2", "-g", "100000", "-bf", "0",
+                 "-force_key_frames",
                  keys, "-f", "m4v", m4v, (char *)NULL);
     free(keys);
     if (!run_ffmpeg(&a, err)) {

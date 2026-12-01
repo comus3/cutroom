@@ -38,7 +38,7 @@ Tools on the left, the selected tool's arguments as a form, the job queue below.
 | Edit | `plan` | a random beat-synced fast-cut edit over the looping song |
 | | `render` | render the edit: every shot once (cached), joined without re-encoding |
 | | `extras` | chapters and thumbnail candidates for publishing |
-| Effects | `mosh` | datamosh at cuts by dropping a shot's keyframe |
+| Effects | `mosh` | datamosh between two videos, or at cuts inside one, by dropping a keyframe |
 | | `rot` | the film goes through a bad stream: starved bitrate, lost bytes |
 | Output | `chunks` | run any renderer in parallel chunks with a cache, then join |
 | | `master` | the delivery file: scaled, H.264 high profile, AAC, faststart |
@@ -66,6 +66,9 @@ follows the music beat by beat is off by a bpm or two on such material). Very fa
 at half speed unless you say otherwise: `--bpm-min 140`.
 
 ### Breaking the picture
+
+    cutroom mosh first.mp4 result.mp4 --then second.mp4   # the second video moves the first one's picture
+    cutroom mosh film.mp4 result.mp4 --at 12.5            # a cut inside one film
 
 `mosh` and `rot` paint nothing. `mosh` encodes two shots as MPEG-4, throws the new shot's
 keyframe away and lets its motion frames move the old picture (`--bloom` repeats one motion frame

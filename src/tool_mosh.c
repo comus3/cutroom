@@ -290,18 +290,14 @@ static void fade_back(uint8_t *mosh, const uint8_t *clean, size_t nb, size_t fb,
     }
 }
 
-static int run(const struct cr_args *args)
+/* The film `in` to `out`. one_cut: the single cut comes from at / dur (two-video mode, or --at). */
+static int mosh_film(const struct cr_args *args, const char *in, const char *out, bool one_cut, double at, double dur)
 {
     char err[CR_ERR] = "";
-    char in[CR_PATH];
-    char out[CR_PATH];
     char part[CR_PATH];
     char rate[64];
     double fps = 0.0;
     struct cr_probe p;
-    (void)signal(SIGPIPE, SIG_IGN);
-    cr_expand(cr_arg(args, "in"), in);
-    cr_expand(cr_arg(args, "out"), out);
     if (!cr_probe(in, &p, err)) {
         return fx_error("%s", err);
     }
@@ -317,7 +313,7 @@ static int run(const struct cr_args *args)
         if (!windows_from_json(cr_arg(args, "events"), fps, &win, &nwin, err)) {
             return fx_error("%s", err);
         }
-    } else if (cr_arg_given(args, "at")) {
+    } else if (one_cut) {
         struct cr_curve bloom;
         memset(&bloom, 0, sizeof bloom);
         if (cr_arg_given(args, "bloom") && !cr_curve_parse(cr_arg(args, "bloom"), &bloom, err)) {
@@ -327,14 +323,15 @@ static int run(const struct cr_args *args)
         if (win == NULL) {
             return fx_error("out of memory");
         }
-        if (!make_window(win, cr_arg_num(args, "at"), cr_arg_num(args, "dur"), cr_arg_num(args, "pre"), &bloom,
+        if (!make_window(win, at, dur, cr_arg_num(args, "pre"), &bloom,
                          (int)cr_arg_int(args, "q"), cr_arg_int(args, "fade"), fps, err)) {
             free(win);
             return fx_error("%s", err);
         }
         nwin = 1;
     } else {
-        return fx_error("give --events FILE.json, or one cut with --at SECONDS");
+        return fx_error("say where to mosh: --then SECOND_VIDEO (mosh into another video), --at SECONDS (a cut "
+                        "inside this one), or --events FILE.json");
     }
     qsort(win, nwin, sizeof *win, cmp_window);
     size_t fb = (size_t)p.width * (size_t)p.height * 3U;
@@ -464,13 +461,111 @@ static int run(const struct cr_args *args)
     return 0;
 }
 
+/* Two-video mode: writes `first` followed by `second` (fitted to the first one's size and frame rate)
+ * as one film, the first cut to exactly `frames` frames so the cut's place is known. */
+static bool join_films(const char *first, const char *second, const struct cr_probe *pa, const struct cr_probe *pb,
+                       const char *rate, long frames, double fps, const char *joined, char err[CR_ERR])
+{
+    struct cr_argv a;
+    char graph[1024];
+    bool sound = pa->has_audio && pb->has_audio;
+    int n = snprintf(graph, sizeof graph,
+                     "[0:v]fps=%s,trim=end_frame=%ld,setpts=PTS-STARTPTS,setsar=1[a];"
+                     "[1:v]fps=%s,scale=%d:%d:force_original_aspect_ratio=decrease,pad=%d:%d:(ow-iw)/2:(oh-ih)/2,"
+                     "setsar=1,setpts=PTS-STARTPTS[b];[a][b]concat=n=2:v=1:a=0[v]",
+                     rate, frames, rate, pa->width, pa->height, pa->width, pa->height);
+    if (sound && n > 0 && (size_t)n < sizeof graph) {
+        n += snprintf(graph + n, sizeof graph - (size_t)n,
+                      ";[0:a]atrim=end=%.6f,asetpts=PTS-STARTPTS,aresample=48000[x];"
+                      "[1:a]asetpts=PTS-STARTPTS,aresample=48000[y];[x][y]concat=n=2:v=0:a=1[s]",
+                      (double)frames / fps);
+    }
+    if (n <= 0 || (size_t)n >= sizeof graph) {
+        return CR_FAIL(err, "filter text too long");
+    }
+    cr_argv_init(&a);
+    fx_ffmpeg_argv(&a);
+    cr_argv_adds(&a, "-y", "-i", first, "-i", second, "-filter_complex", graph, "-map", "[v]", (char *)NULL);
+    if (sound) {
+        cr_argv_adds(&a, "-map", "[s]", "-c:a", "aac", "-b:a", "256k", (char *)NULL);
+    }
+    cr_argv_adds(&a, "-c:v", "libx264", "-preset", "veryfast", "-crf", "10", "-pix_fmt", "yuv420p", joined,
+                 (char *)NULL);
+    bool ok = cr_run(&a, NULL, NULL, true, err);
+    cr_argv_free(&a);
+    return ok;
+}
+
+static int run(const struct cr_args *args)
+{
+    char err[CR_ERR] = "";
+    char in[CR_PATH];
+    char out[CR_PATH];
+    (void)signal(SIGPIPE, SIG_IGN);
+    cr_expand(cr_arg(args, "in"), in);
+    cr_expand(cr_arg(args, "out"), out);
+    if (!cr_arg_given(args, "then")) {
+        return mosh_film(args, in, out, cr_arg_given(args, "at"), cr_arg_num(args, "at"), cr_arg_num(args, "dur"));
+    }
+    if (cr_arg_given(args, "at") || cr_arg_given(args, "events")) {
+        return fx_error("--then makes its own cut where the second video starts: leave --at and --events out");
+    }
+    char second[CR_PATH];
+    char joined[CR_PATH];
+    char rate[64];
+    double fps = 0.0;
+    struct cr_probe pa;
+    struct cr_probe pb;
+    cr_expand(cr_arg(args, "then"), second);
+    if (!cr_probe(in, &pa, err) || !cr_probe(second, &pb, err)) {
+        return fx_error("%s", err);
+    }
+    if (pa.width <= 0 || pb.width <= 0 || !fx_probe_rate(in, rate, &fps) || fps <= 0.0) {
+        return fx_error("both videos need a picture with a frame rate");
+    }
+    long frames = (long)(pa.duration * fps) - 1;
+    if (frames < 4) {
+        return fx_error("%.300s is too short to mosh from", in);
+    }
+    int n = snprintf(joined, sizeof joined, "%s.join.mkv", out);
+    if (n <= 0 || (size_t)n >= sizeof joined) {
+        return fx_error("path too long");
+    }
+    (void)printf("joining the two videos (%dx%d, %s fps)\n", pa.width, pa.height, rate);
+    (void)fflush(stdout);
+    if (!join_films(in, second, &pa, &pb, rate, frames, fps, joined, err)) {
+        (void)unlink(joined);
+        return fx_error("cannot join the two videos: %s", err);
+    }
+    /* without --dur the whole second video is moshed, as far as one window may reach */
+    double pre = cr_arg_num(args, "pre");
+    double dur = cr_arg_num(args, "dur");
+    if (!cr_arg_given(args, "dur")) {
+        double most = MAX_WINDOW_SECONDS - pre - 0.5;
+        double fits = (double)(MAX_WINDOW_BYTES / 2U / ((size_t)pa.width * (size_t)pa.height * 3U)) / fps - pre - 0.5;
+        dur = pb.duration - 2.0 / fps;
+        dur = dur > most ? most : dur;
+        dur = dur > fits ? fits : dur;
+        if (dur < pb.duration - 0.5) {
+            (void)printf("the second video is %.1f s: its first %.1f s are moshed (what one window can hold)\n",
+                         pb.duration, dur);
+        }
+    }
+    int status = mosh_film(args, joined, out, true, (double)frames / fps, dur);
+    (void)unlink(joined);
+    return status;
+}
+
 static const struct cr_param params[] = {
-    {"in", CR_K_FILE_IN, true, true, NULL, NULL, "the film"},
-    {"out", CR_K_FILE_OUT, true, true, NULL, NULL, "the moshed film"},
+    {"in", CR_K_FILE_IN, true, true, NULL, NULL, "the video (with --then: the first one, whose picture is kept)"},
+    {"out", CR_K_FILE_OUT, true, true, NULL, NULL, "the new file to write (never one of your videos)"},
+    {"then", CR_K_FILE_IN, false, false, NULL, NULL,
+     "a second video: it follows the first, and its motion moves the first one's last picture"},
     {"events", CR_K_FILE_IN, false, false, NULL, NULL,
      "JSON list of {t, dur, pre, bloom: [[s, repeats], ...], q, fade}; or give one cut with --at"},
     {"at", CR_K_FLOAT, false, false, NULL, NULL, "one cut: its time in seconds (the new shot starts here)"},
-    {"dur", CR_K_FLOAT, false, false, "1", NULL, "one cut: seconds of the new shot that are moshed"},
+    {"dur", CR_K_FLOAT, false, false, "1", NULL,
+     "one cut: seconds of the new shot that are moshed (with --then and no --dur: all of the second video)"},
     {"pre", CR_K_FLOAT, false, false, "0.4", NULL, "one cut: seconds of the old shot kept before the cut"},
     {"bloom", CR_K_TEXT, false, false, NULL, NULL,
      "one cut: motion frames held again, \"seconds after the cut:repeats,...\" (the picture keeps flowing)"},
@@ -482,8 +577,10 @@ static const struct cr_param params[] = {
 const struct cr_tool cr_tool_mosh = {
     .name = "mosh",
     .group = "Effects",
-    .summary = "Datamosh at cuts: drop a shot's keyframe so its motion moves the old picture",
-    .details = "Both shots of a window are encoded as MPEG-4 part 2 streams; the new shot's keyframe is dropped\n"
+    .summary = "Datamosh: a shot's keyframe is dropped, so its motion moves the picture before it",
+    .details = "Two videos: mosh FIRST.mp4 OUT.mp4 --then SECOND.mp4 (the second is fitted to the first one's size).\n"
+               "One video with cuts inside: --at SECONDS for one cut, or --events FILE.json for several.\n"
+               "Both shots of a window are encoded as MPEG-4 part 2 streams; the new shot's keyframe is dropped\n"
                "and its motion frames are appended to the old shot's stream, then everything is decoded. The\n"
                "frame rate and size come from the film; only the listed windows are rewritten, the rest and\n"
                "the sound are passed through. A window (lead-in + new shot) is held in memory: at most 20 s.",
