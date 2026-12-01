@@ -9,8 +9,8 @@ music, preparing footage, and breaking pictures the way real codecs break them.
     cutroom list            every tool
 
 One C program on top of ffmpeg (no Python, no GUI toolkit). The tools that need a model runtime
-(matting, pose, upscaling, generation) are optional Python workers the same UI drives. Personal
-tooling published as it is: patches are welcome, there is no support promise.
+(matting, pose, upscaling, generation) are optional Python workers the same UI drives. I use it
+every day and keep it maintained. No guarantees, patches welcome.
 
 ## The terminal UI
 
