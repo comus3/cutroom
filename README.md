@@ -132,4 +132,6 @@ running ffmpeg. Tests in `tests/`.
 
 ## License
 
+Copyright (C) 2026 Côme Plantin-Carrenard
+
 GPL-3.0-or-later. See LICENSE.
